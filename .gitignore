@@ -1,0 +1,27 @@
+# Local toolchains, caches, and build output
+/.cache/
+/.tools/
+/komoot
+*.test
+*.out
+
+# Local archives and extracted/generated source.
+/work/
+/docs/
+*.apk
+*.apkm
+*.apks
+*.dex
+
+# Local credentials/config.
+.env
+.env.*
+*.local
+config.json
+komoot-cli.json
+
+# Logs and temporary files
+*.log
+*.tmp
+*.bak
+.DS_Store
