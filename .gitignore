@@ -2,6 +2,7 @@
 /.cache/
 /.tools/
 /komoot
+*.exe
 *.test
 *.out
 

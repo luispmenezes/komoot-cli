@@ -16,9 +16,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
-	"syscall"
 	"time"
-	"unsafe"
 
 	"komoot-cli/internal/version"
 )
@@ -1218,25 +1216,6 @@ func findString(v any, keys ...string) string {
 		}
 	}
 	return ""
-}
-
-func readPassword(prompt string) (string, error) {
-	fmt.Fprint(os.Stderr, prompt)
-	fd := int(syscall.Stdin)
-	var oldState syscall.Termios
-	if _, _, errno := syscall.Syscall6(syscall.SYS_IOCTL, uintptr(fd), uintptr(syscall.TIOCGETA), uintptr(unsafe.Pointer(&oldState)), 0, 0, 0); errno != 0 {
-		var line string
-		_, err := fmt.Fscanln(os.Stdin, &line)
-		return line, err
-	}
-	newState := oldState
-	newState.Lflag &^= syscall.ECHO
-	syscall.Syscall6(syscall.SYS_IOCTL, uintptr(fd), uintptr(syscall.TIOCSETA), uintptr(unsafe.Pointer(&newState)), 0, 0, 0)
-	defer syscall.Syscall6(syscall.SYS_IOCTL, uintptr(fd), uintptr(syscall.TIOCSETA), uintptr(unsafe.Pointer(&oldState)), 0, 0, 0)
-	var line string
-	_, err := fmt.Fscanln(os.Stdin, &line)
-	fmt.Fprintln(os.Stderr)
-	return line, err
 }
 
 func printJSON(v any) error {
