@@ -19,6 +19,8 @@ import (
 	"syscall"
 	"time"
 	"unsafe"
+
+	"komoot-cli/internal/version"
 )
 
 const (
@@ -69,6 +71,8 @@ func run(args []string) error {
 	}
 
 	switch args[0] {
+	case "version":
+		return cmdVersion(args[1:])
 	case "login":
 		return cmdLogin(args[1:])
 	case "refresh":
@@ -110,6 +114,7 @@ Usage:
   komoot route create [flags] --point LAT,LON --point LAT,LON
   komoot export-gpx [flags] TOUR_ID
   komoot request [flags] PATH
+  komoot version
 
 Common environment:
   KOMOOT_CONFIG         config path
@@ -118,6 +123,14 @@ Common environment:
   KOMOOT_CLIENT_SECRET  OAuth client secret, if required
 
 `)
+}
+
+func cmdVersion(args []string) error {
+	if len(args) != 0 {
+		return cliError("usage: komoot version")
+	}
+	fmt.Printf("komoot %s (%s, %s)\n", version.Version, version.Commit, version.Date)
+	return nil
 }
 
 func cmdLogin(args []string) error {
