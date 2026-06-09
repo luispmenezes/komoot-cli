@@ -65,8 +65,17 @@ OAuth token login is also available with `komoot login --oauth`.
 3. Body with `sport`, integer `constitution`, waypoint `path`, and routed
    `segments`
 
-By default it prints the enriched route returned by routing. Add `--save` to
-create a private planned tour through `POST /v007/tours/`.
+By default it prints the enriched route returned by routing. Add `--summary`
+for a one-line readout (distance, climbing, descent, peak altitude, Komoot's
+duration estimate) instead of the full coordinate stream:
+
+```sh
+./komoot route plan --summary --sport racebike \
+  --point 40.6265,-8.6463 \
+  --point 40.8670,-8.2669
+```
+
+Add `--save` to create a private planned tour through `POST /v007/tours/`.
 
 ```sh
 ./komoot route plan --save \
@@ -118,4 +127,7 @@ Known service names are `main`, `routing`, `search`, `feed`, `message`, `maps`,
 `weather`, and `names`.
 
 `export-gpx` fetches tour details, extracts the longest `coordinates` array from
-the response, and writes a GPX 1.1 track locally.
+the response, and writes a GPX 1.1 track locally. Planned tours (created with
+`route plan --save`) don't embed the coordinate stream in the detail response,
+so `export-gpx` falls back to the `/v007/tours/{id}/coordinates` sub-resource
+for them automatically.

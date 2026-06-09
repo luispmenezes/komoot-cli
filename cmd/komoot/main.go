@@ -372,6 +372,11 @@ func cmdExportGPX(args []string) error {
 	}
 	coords := extractCoordinates(payload)
 	if len(coords) < 2 {
+		// Planned tours (e.g. `route plan --save`) don't embed the coordinate
+		// stream in the detail response; it lives in a dedicated sub-resource.
+		coords = fetchTourCoordinates(opts, fs.Arg(0))
+	}
+	if len(coords) < 2 {
 		return cliError("tour response did not contain at least two coordinates")
 	}
 	name := findString(payload, "name", "tourName", "title")
@@ -415,6 +420,7 @@ func cmdRoutePlan(args []string) error {
 	source := fs.String("source", "", "override saved tour source used with --save")
 	origin := fs.String("origin", "", "save_options origin used with --save")
 	save := fs.Bool("save", false, "save the planned route to /tours/")
+	summary := fs.Bool("summary", false, "print a one-line route summary (distance, climbing, duration) instead of the full coordinate stream")
 	dryRun := fs.Bool("dry-run", false, "print the routing request payload instead of sending it")
 	printSavePayload := fs.Bool("print-save-payload", false, "print the generated /tours/ payload instead of saving")
 	if err := fs.Parse(args); err != nil {
@@ -442,6 +448,9 @@ func cmdRoutePlan(args []string) error {
 		return err
 	}
 	if !*save && !*printSavePayload {
+		if *summary {
+			return printRouteSummary(body)
+		}
 		return printBody(body)
 	}
 	var route map[string]any
@@ -460,6 +469,40 @@ func cmdRoutePlan(args []string) error {
 		return err
 	}
 	return printBody(body)
+}
+
+// printRouteSummary prints the headline metrics of a routed plan (distance,
+// elevation gain/loss, peak altitude, Komoot's duration estimate) instead of
+// the full coordinate stream, which is the usual question when planning.
+func printRouteSummary(body []byte) error {
+	var route map[string]any
+	if err := json.Unmarshal(body, &route); err != nil {
+		return err
+	}
+	distM, _ := numberAny(route["distance"])
+	upM, _ := numberAny(route["elevation_up"])
+	downM, _ := numberAny(route["elevation_down"])
+	durS, _ := numberAny(route["duration"])
+	var maxAlt float64
+	var haveAlt bool
+	if co := embeddedObject(route, "coordinates"); co != nil {
+		for _, item := range arrayValue(co["items"]) {
+			if p, ok := parseCoordinate(item); ok && p.Ele != nil && (!haveAlt || *p.Ele > maxAlt) {
+				maxAlt = *p.Ele
+				haveAlt = true
+			}
+		}
+	}
+	fmt.Printf("distance   : %.1f km\n", distM/1000)
+	fmt.Printf("climbing   : %.0f m\n", upM)
+	fmt.Printf("descent    : %.0f m\n", downM)
+	if haveAlt {
+		fmt.Printf("max alt    : %.0f m\n", maxAlt)
+	}
+	if durS > 0 {
+		fmt.Printf("duration   : %.1f h (komoot estimate)\n", durS/3600)
+	}
+	return nil
 }
 
 func cmdRouteCreate(args []string) error {
@@ -1005,6 +1048,27 @@ func parsePoint(raw string) (point, error) {
 		p.Ele = &ele
 	}
 	return p, nil
+}
+
+// fetchTourCoordinates loads a tour's coordinate stream from the dedicated
+// /coordinates sub-resource, used when the detail response omits it (planned
+// tours). Returns nil on any error so the caller can fall through to its own
+// "not enough coordinates" handling.
+func fetchTourCoordinates(opts authOptions, tourID string) []point {
+	body, err := authedGet(opts, "/v007/tours/"+url.PathEscape(tourID)+"/coordinates", nil)
+	if err != nil {
+		return nil
+	}
+	var payload any
+	if err := json.Unmarshal(body, &payload); err != nil {
+		return nil
+	}
+	if m, ok := payload.(map[string]any); ok {
+		if pts := parseCoordinateList(m["items"]); len(pts) >= 2 {
+			return pts
+		}
+	}
+	return extractCoordinates(payload)
 }
 
 func extractCoordinates(v any) []point {
